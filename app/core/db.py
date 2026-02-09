@@ -1,22 +1,24 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
-from app.settings import settings
+from app.config import settings
 
-# SQLAlchemy engine
-engine = create_engine(settings.DATABASE_URL, echo=settings.DEBUG)
+engine = create_engine(settings.DATABASE_URL, echo=settings.DEBUG, future=True)
 
-# Session factory
 SessionLocal = sessionmaker(
     autocommit=False,
     autoflush=False,
     bind=engine,
+    future=True
 )
 
-# Base model
 Base = declarative_base()
 
-# Dependency for FastAPI
 def get_db():
+    """
+    Provides a database session to route functions.
+    Usage:
+        @Depends(get_db)
+    """
     db = SessionLocal()
     try:
         yield db

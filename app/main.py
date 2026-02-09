@@ -1,8 +1,7 @@
 from fastapi import FastAPI
-from app.settings import settings
-from app.db import Base, engine
+from app.core.db import Base, engine
+from app.config import settings
 
-# import all routers
 from app.routers import auth, schools, users, grades, absences
 
 
@@ -28,6 +27,4 @@ def create_app() -> FastAPI:
 
     return app
 
-
-# instance of FastAPI to be used by uvicorn
 app = create_app()

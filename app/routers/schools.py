@@ -1,27 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from app.db import get_db
-from app import schemas, models
-from app.deps import require_role
+from app import models, schemas, core
+from app.core.db import get_db
 
 router = APIRouter(prefix="/schools", tags=["schools"])
 
 
-@router.post("/", response_model=schemas.SchoolOut, dependencies=[Depends(require_role(["admin"]))])
-def create_school(school: schemas.SchoolCreate, db: Session = Depends(get_db)):
-    existing = db.query(models.School).filter(models.School.code == school.code).first()
-    if existing:
-        raise HTTPException(status_code=400, detail="School code already exists")
+@router.get("/", response_model=list[schemas.School])
+def list_schools(db: Session = Depends(get_db)):
+    return db.query(models.School).all()
 
-    db_school = models.School(name=school.name, code=school.code)
-    db.add(db_school)
+
+@router.post("/", response_model=schemas.School)
+def create_school(
+    school: schemas.SchoolCreate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(core.require_role(["admin"]))
+):
+    new_school = models.School(**school.dict())
+    db.add(new_school)
     db.commit()
-    db.refresh(db_school)
-
-    # create default school config
-    from app.models import SchoolConfig
-    config = SchoolConfig(school_id=db_school.id)
-    db.add(config)
-    db.commit()
-
-    return db_school
+    db.refresh(new_school)
+    return new_school

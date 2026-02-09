@@ -1,27 +1,39 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from app.db import get_db
-from app import schemas, models
-from app.deps import get_current_user, require_role
+from app import models, schemas, core
+from app.core.db import get_db
 
 router = APIRouter(prefix="/grades", tags=["grades"])
 
 
-@router.post("/", response_model=schemas.GradeOut, dependencies=[Depends(require_role(["teacher"]))])
-def add_grade(grade: schemas.GradeCreate, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    db_grade = models.Grade(
+@router.get("/", response_model=list[schemas.Grade])
+def list_grades(db: Session = Depends(get_db), user: models.User = Depends(core.get_current_user)):
+    return db.query(models.Grade).filter(models.Grade.school_id == user.school_id).all()
+
+
+@router.post("/", response_model=schemas.Grade)
+def create_grade(
+    grade: schemas.GradeCreate,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(core.require_role(["teacher"]))
+):
+    # Verify teacher teaches this lesson (linked to timetable)
+    lesson = db.query(models.Lesson).filter(
+        models.Lesson.id == grade.lesson_id,
+        models.Lesson.teacher_id == user.id
+    ).first()
+
+    if not lesson:
+        raise HTTPException(status_code=403, detail="You cannot grade this lesson/student")
+
+    new_grade = models.Grade(
+        school_id=user.school_id,
         student_id=grade.student_id,
-        teacher_id=current_user.id,
+        teacher_id=user.id,
         value=grade.value,
-        weight=grade.weight,
-        school_id=current_user.school_id
+        weight=grade.weight
     )
-    db.add(db_grade)
+    db.add(new_grade)
     db.commit()
-    db.refresh(db_grade)
-    return db_grade
-
-
-@router.get("/", response_model=list[schemas.GradeOut], dependencies=[Depends(require_role(["teacher", "admin", "parent", "student"]))])
-def list_grades(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
-    return db.query(models.Grade).filter(models.Grade.school_id == current_user.school_id).all()
+    db.refresh(new_grade)
+    return new_grade
