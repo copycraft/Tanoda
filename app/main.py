@@ -3,6 +3,7 @@ from app.core.db import Base, engine
 from app.config import settings
 
 from app.routers import auth, schools, users, grades, absences
+from app.routers import timetable
 
 
 def create_app() -> FastAPI:
@@ -24,6 +25,7 @@ def create_app() -> FastAPI:
     app.include_router(users.router)
     app.include_router(grades.router)
     app.include_router(absences.router)
+    app.include_router(timetable.router)
 
     return app
 

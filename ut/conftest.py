@@ -5,6 +5,7 @@ from sqlalchemy.orm import sessionmaker
 from app.core.db import Base, get_db
 from app.main import create_app
 from app.config import settings
+import httpx
 
 TEST_DATABASE_URL = "sqlite+pysqlite:///./test.db"
 
